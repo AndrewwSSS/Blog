@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = None
     GROQ_API_KEY: str | None = None
 
+    # Both must be reasoning models: the requests set reasoning_effort.
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
+    OPENAI_MODEL: str = "gpt-5.6-terra"
+    AI_REQUEST_TIMEOUT_SECONDS: PositiveInt = 30
+
     CONTENT_VALIDATOR: Literal["groq", "openai"] = "groq"
     REPLY_GENERATOR: Literal["groq"] = "groq"
 

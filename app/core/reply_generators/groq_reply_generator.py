@@ -5,7 +5,6 @@ from app.core.reply_generators.base_ai_reply_generator import BaseAIReplyGenerat
 
 
 class GroqReplyGenerator(BaseAIReplyGenerator):
-    MODEL = "llama3-8b-8192"
     prompt = (
         "Generate reply for post with title: '{title}',and content: '{content}'."
         "write only on post language, do not translate and always give only one answer"
@@ -21,12 +20,13 @@ class GroqReplyGenerator(BaseAIReplyGenerator):
         }
 
         body = {
-            "model": self.MODEL,
+            "model": settings.GROQ_MODEL,
             "messages": [{"role": "user", "content": self._get_prompt(title, content)}],
             "temperature": 0,
+            "reasoning_effort": "low",
         }
 
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=settings.AI_REQUEST_TIMEOUT_SECONDS) as client:
             response = await client.post(
                 "https://api.groq.com/openai/v1/chat/completions", headers=headers, json=body
             )
