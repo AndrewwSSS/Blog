@@ -5,7 +5,6 @@ from app.core.validation.base_content_validator import BaseContentValidator
 
 
 class GroqValidator(BaseContentValidator):
-    MODEL = "llama3-8b-8192"
     VALIDATE_POST_PROMT_TEMPLATE = """
         Title: "{title}"
         Content: "{content}"
@@ -24,22 +23,22 @@ class GroqValidator(BaseContentValidator):
         }
 
         body = {
-            "model": self.MODEL,
+            "model": settings.GROQ_MODEL,
             "messages": [
                 {"role": "user", "content": self._get_content_by_template(content, title)}
             ],
             "temperature": 0,
+            "reasoning_effort": "low",
         }
 
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=settings.AI_REQUEST_TIMEOUT_SECONDS) as client:
             response = await client.post(
                 "https://api.groq.com/openai/v1/chat/completions", headers=headers, json=body
             )
 
         if response.status_code == 200:
             response_data = response.json()
-            answer = response_data["choices"][0]["message"]["content"].strip().lower()
-            return answer == "no"
+            return self._is_no(response_data["choices"][0]["message"]["content"])
         else:
             raise Exception(
                 f"Groq API returned an error: {response.status_code=}, {response.text=}"

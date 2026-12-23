@@ -5,7 +5,6 @@ from app.core.validation.base_content_validator import BaseContentValidator
 
 
 class OpenContentValidator(BaseContentValidator):
-    MODEL = "gpt-3.5-turbo"
     VALIDATE_POST_PROMT_TEMPLATE = """
         Title: "{title}"
         Content: "{content}"
@@ -24,23 +23,23 @@ class OpenContentValidator(BaseContentValidator):
         }
 
         body = {
-            "model": self.MODEL,
+            "model": settings.OPENAI_MODEL,
             "messages": [
                 {"role": "system", "content": "You are a helpful assistant."},
                 {"role": "user", "content": self._get_content_by_template(content, title)},
             ],
-            "temperature": 0,
+            # No temperature: GPT-5 reasoning models can reject any value except the default.
+            "reasoning_effort": "low",
         }
 
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=settings.AI_REQUEST_TIMEOUT_SECONDS) as client:
             response = await client.post(
                 "https://api.openai.com/v1/chat/completions", headers=headers, json=body
             )
 
         if response.status_code == 200:
             response_data = response.json()
-            answer = response_data["choices"][0]["message"]["content"].strip().lower()
-            return answer == "no"
+            return self._is_no(response_data["choices"][0]["message"]["content"])
         else:
             raise Exception(
                 f"OpenAI API returned an error: {response.status_code}, {response.text}"
