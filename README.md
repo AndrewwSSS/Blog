@@ -1,31 +1,111 @@
 # Blog API
 
-This is a simple API built for managing blog posts and comments, featuring automatic moderation and responses using AI. The API supports user registration, CRUD operations with post, comment moderation, and analytics.
+A REST API for blog posts and comments, built with FastAPI. Moderation, AI replies, search indexing
+and emails run in the background, and a transactional outbox keeps those jobs from being lost when
+Redis or Kafka is down.
 
 ## Features
-- **User Management**: Register new users and log in with jwt tokens authentication.
-- **Post and Comment Management**: Create, update, delete posts and comments.
-- **Moderation**: Automatic moderation of posts and comments.
-- **Automatic Responses**: The system provides AI-generated replies to comments with configurable delays.
-- **Analytics**: View statistics on comment creation and blocked comments.
+- **Users**: registration with email verification, JWT access and refresh tokens, Argon2id password hashing.
+- **Posts and comments**: create, read, update and delete, with pagination and filters by author and date.
+- **AI moderation**: each new or edited post and comment is checked in the background and hidden if it is
+  offensive. New content is visible until the check finishes.
+- **AI auto-replies**: if the author turns them on, new posts get an AI-generated comment after a delay
+  the author chooses.
+- **Full-text search**: typo-tolerant search by words and word beginnings in post titles and content.
+- **Analytics**: total and blocked comments per day.
+- **Abuse protection**: per-IP rate limits on login, registration and resending the verification email.
+
+## Architecture
+
+Arrows show where data or commands go. Traefik runs only in production.
+
+```mermaid
+flowchart TB
+    client([Client])
+    traefik["Traefik<br/>(production only)"]
+    api["FastAPI<br/>api"]
+    beat["Celery beat<br/>celery-beat"]
+    worker["Celery worker<br/>celery"]
+    notify["Notification service<br/>notification-service"]
+    pg[("PostgreSQL<br/>data + outbox_events")]
+    es[("Elasticsearch<br/>posts index")]
+    kafka[["Kafka"]]
+    llm(["Groq / OpenAI API"])
+    smtp(["SMTP server"])
+
+    subgraph redis["Redis"]
+        broker[("db 0<br/>Celery broker")]
+        cache[("db 1<br/>cache + rate limits")]
+    end
+
+    client -->|HTTPS| traefik
+    traefik -->|HTTP| api
+    client -.->|"HTTP, development only"| api
+
+    api -->|"data + outbox event,<br/>one transaction"| pg
+    api -->|"posts pages, rate limits"| cache
+    api -->|search| es
+    api -->|"tasks, after commit"| broker
+    api -->|"user events, after commit"| kafka
+
+    beat -->|"run outbox relay every 5 s"| broker
+    broker <-->|"run tasks,<br/>relay pending tasks"| worker
+
+    worker -->|"read pending events, save results"| pg
+    worker -->|"relay pending user events"| kafka
+    worker -->|"index, update, delete posts"| es
+    worker -->|"invalidate posts pages"| cache
+    worker -->|"moderation, replies"| llm
+
+    kafka -->|user events| notify
+    notify -->|"read user, mark welcome email sent"| pg
+    notify -->|emails| smtp
+```
+
+### Transactional outbox
+
+1. The API saves the data and an `outbox_events` row in one PostgreSQL transaction, so an event exists
+   only if its data does.
+2. Right after the commit, the API tries to send the event: `celery:*` topics go to Celery through
+   Redis, all others go to Kafka. Resent verification emails skip this step and wait for the relay.
+3. If sending fails, the row stays pending. Every 5 seconds Celery beat starts a relay task that locks
+   pending rows with `FOR UPDATE SKIP LOCKED` and sends them again.
+4. Sent rows are deleted after 7 days.
+
+Events are sent **at least once**, so a consumer can get the same event twice. A post gets only one
+auto-reply because the task claims the post first, and a user already marked as welcomed gets no
+second welcome email.
+
+The outbox covers sending, not processing: a Celery task that fails is not retried. The notification
+service tries each email up to 3 times on temporary SMTP errors, then logs the failure and moves on.
+
+### Other flows
+
+- **Search**: Elasticsearch returns matching post IDs, then the API loads the posts from PostgreSQL and
+  leaves out blocked ones. If Elasticsearch is down, search returns 503.
+- **Cache**: pages of the posts list are cached for 60 seconds. Creating, editing, deleting, blocking or
+  unblocking a post makes all cached pages stale.
+- **Startup**: the one-off `api_prestart` container waits for PostgreSQL, Kafka and Elasticsearch, creates
+  the search index and template, and applies database migrations.
 
 ## Tech Stack
-- **FastAPI**: The core framework for building the API.
-- **Pydantic**: Used for data validation and serialization.
-- **Docker**: Containerization for easy deployment and development.
-- **PostgreSQL**: A robust relational database used to store and manage users, posts, comments, and moderation logs.
-- **Celery**: A task queue for handling background tasks, such as delayed comment replies and moderation processing.
-- **Redis**: An in-memory data store used as a message broker for Celery and cache storage, enabling efficient communication and task management.
-- **ElasticSearch**: NoSQL database, provides posts full text search 
-- **Kafka**: Message broker for notification service
-
+- **FastAPI** and **Pydantic**: the API, validation and serialization.
+- **PostgreSQL** with **SQLAlchemy** (async) and **Alembic**: users, posts, comments and outbox events.
+- **Celery** (worker and beat): moderation, auto-replies, search indexing and the outbox relay.
+- **Redis**: Celery broker, posts list cache, rate limits and the resend cooldown.
+- **Kafka**: user events for the notification service.
+- **Elasticsearch**: full-text search in posts.
+- **Traefik**: HTTPS, rate limiting and security headers in production.
+- **Docker Compose**: runs the whole stack.
+- **pytest**, **ruff** and **GitHub Actions**: tests, linting and CI.
 
 ## Getting Started
 
 ### Requirements
 - Docker with Docker Compose v2
 - make
-  
+- Python 3.12+ and Poetry, only to run tests and linting outside Docker
+
 ### Installation
 1. Clone the repository:
    ```bash
@@ -59,9 +139,9 @@ Example values for local development:
    GROQ_API_KEY=<your-groq-api-key>
 ```
 
-To obtain GROQ_API_KEY You can visit https://console.groq.com/keys.
-OPENAI_API_KEY - https://platform.openai.com/api-keys
-
+Get a Groq key at https://console.groq.com/keys. Groq is the default for both moderation and
+auto-replies. To moderate with OpenAI instead, set `CONTENT_VALIDATOR=openai` and `OPENAI_API_KEY`
+(https://platform.openai.com/api-keys); auto-replies support only Groq.
 
 ### Running
 
@@ -72,7 +152,7 @@ make logs s=api # follow the logs of one service
 make down       # stop everything (data volumes are kept)
 ```
 
-The API is available at http://localhost:8000/docs. All ports are bound to localhost only.
+The interactive API docs are at http://localhost:8000/docs. All ports are bound to localhost only.
 
 ### Production (HTTPS with Traefik)
 
@@ -84,7 +164,12 @@ network. The services run the code built into the image (no source mounts, no `-
 restart automatically.
 
 1. Point the DNS record of your domain to the server and open ports 80 and 443.
-2. Set `DOMAIN` in `.env` (for example `DOMAIN=blog.example.com`).
+2. Set the domain in `.env`. `PUBLIC_BASE_URL` is used for the links in verification emails; without it
+   they point to `http://127.0.0.1:8000`:
+   ```shell
+   DOMAIN=blog.example.com
+   PUBLIC_BASE_URL=https://blog.example.com
+   ```
 3. Start it:
 
 ```bash
@@ -97,9 +182,10 @@ no access to the Docker socket. Certificates are stored in the `traefik_acme` vo
 
 ### Testing and linting
 
-Tests use SQLite and fake Redis, so they need no running services:
+By default tests use SQLite and a fake Redis, so they need no running services, only a filled `.env`:
 
 ```bash
+make install     # install dependencies with Poetry
 make test-local  # run tests with Poetry
 make lint        # check code with ruff
 make format      # format code with ruff
@@ -111,5 +197,11 @@ Or run the tests inside the running API container:
 make test
 ```
 
+CI also checks the migrations and runs the tests on PostgreSQL. To do that locally, set
+`TEST_DATABASE_URL` to a database whose name ends with `_test`: the tests drop all its tables.
+
 Run `make` to see all commands.
 
+## License
+
+[MIT](LICENSE)
