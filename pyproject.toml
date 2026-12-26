@@ -21,7 +21,7 @@ celery = {extras = ["asyncio"], version = "^5.4.0"}
 flower = "^2.0.1"
 tenacity = "^9.0.0"
 elasticsearch = "^8.16.0"
-aiohttp = "^3.11.2"
+aiohttp = "^3.14.5"
 redis = "^5.2.0"
 aiokafka = "^0.12.0"
 alembic = "^1.14.0"
