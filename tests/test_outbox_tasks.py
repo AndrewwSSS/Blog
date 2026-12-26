@@ -1,5 +1,11 @@
+import asyncio
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from celery import Celery
+from kombu.exceptions import OperationalError
 from sqlalchemy import select
 
 from app.celery.app import celery
@@ -132,3 +138,69 @@ async def test_tasks_survive_a_broker_outage_at_commit_time(
         "validate_post_content",
     ]
     assert all(t.args == (post.id,) for t in sent_tasks)
+
+
+async def test_slow_broker_does_not_block_other_requests(
+    uow: UnitOfWork, test_user: UserInDB, monkeypatch
+):
+    sending = threading.Event()
+    other_request_ran = threading.Event()
+    results = []
+
+    def slow_send_task(*args, **kwargs) -> None:
+        sending.set()
+        results.append(other_request_ran.wait(timeout=1))
+
+    async def other_request() -> None:
+        while not sending.is_set():
+            await asyncio.sleep(0.001)
+        other_request_ran.set()
+
+    monkeypatch.setattr(celery, "send_task", slow_send_task)
+    await post_service(uow).create(Post(title="t", content="c"), test_user)
+
+    await asyncio.gather(uow.commit(), other_request())
+
+    assert results == [True, True]
+
+
+async def test_relay_stops_sending_tasks_when_the_broker_is_down(monkeypatch):
+    await stage(*[("app.celery.tasks.validate_post_content", (i,), None) for i in range(3)])
+    calls = []
+
+    def unavailable_send_task(name: str, args=(), eta=None, **options) -> None:
+        calls.append(args)
+        raise OperationalError("broker down")
+
+    monkeypatch.setattr(celery, "send_task", unavailable_send_task)
+
+    assert await relay(FakeProducer()) == 0
+
+    assert len(calls) == 1
+    assert [event.attempts for event in await all_events()] == [1, 0, 0]
+    assert all(event.published_at is None for event in await all_events())
+
+
+async def test_relay_sends_the_other_tasks_when_one_is_broken(monkeypatch):
+    await stage(*[("app.celery.tasks.validate_post_content", (i,), None) for i in range(3)])
+
+    def send_task(name: str, args=(), eta=None, **options) -> None:
+        if args == [0]:
+            raise ValueError("broken task")
+
+    monkeypatch.setattr(celery, "send_task", send_task)
+
+    assert await relay(FakeProducer()) == 2
+
+    assert [event.published_at is None for event in await all_events()] == [True, False, False]
+
+
+def test_sending_to_an_unavailable_broker_fails_fast():
+    started = time.monotonic()
+
+    with celery.connection_for_write("redis://127.0.0.1:1/0") as connection:
+        with pytest.raises(OperationalError):
+            # The class method: the instance's send_task is replaced by a fixture.
+            Celery.send_task(celery, "any.task", connection=connection)
+
+    assert time.monotonic() - started < 2
