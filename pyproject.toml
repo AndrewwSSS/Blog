@@ -8,7 +8,7 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.12"
-fastapi = "^0.115.2"
+fastapi = "^0.168.5"
 uvicorn = "^0.32.0"
 pydantic-settings = "^2.6.0"
 psycopg2-binary = "^2.9.10"
