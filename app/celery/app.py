@@ -9,6 +9,15 @@ celery = Celery(
     include=["app.celery.tasks"],
 )
 
+# Fail fast when Redis is down: the outbox relay retries the send.
+celery.conf.broker_transport_options = {
+    "socket_connect_timeout": 1,
+    # Must stay above the 1 second a worker waits for new tasks in one BRPOP call.
+    "socket_timeout": 3,
+    "max_retries": 0,
+}
+celery.conf.task_publish_retry = False
+
 OUTBOX_POLL_SECONDS = 5.0
 celery.conf.beat_schedule = {
     "publish-outbox-events": {

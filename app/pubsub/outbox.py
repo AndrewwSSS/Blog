@@ -1,9 +1,11 @@
+import asyncio
 import json
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from aiokafka import AIOKafkaProducer
+from kombu.exceptions import OperationalError
 
 from app.celery.app import celery
 from app.core.config import settings
@@ -28,9 +30,11 @@ def _is_task(event: OutboxEventDB) -> bool:
     return event.topic.startswith(TASK_TOPIC_PREFIX)
 
 
-def _send_task(event: OutboxEventDB) -> None:
+async def _send_task(event: OutboxEventDB) -> None:
     eta = event.payload.get("eta")
-    celery.send_task(
+    # send_task blocks on network calls; a thread keeps the event loop free.
+    await asyncio.to_thread(
+        celery.send_task,
         event.topic.removeprefix(TASK_TOPIC_PREFIX),
         args=event.payload["args"],
         eta=datetime.fromisoformat(eta) if eta else None,
@@ -59,7 +63,7 @@ async def publish_now(
     try:
         for event in events:
             if _is_task(event):
-                _send_task(event)
+                await _send_task(event)
             else:
                 await AsyncKafkaProducer.publish(event.topic, _serialize(event))
         await outbox.mark_published(events)
@@ -68,12 +72,16 @@ async def publish_now(
         logger.warning("Immediate send failed, the outbox relay will retry", exc_info=True)
 
 
-def _send_tasks(events: list[OutboxEventDB]) -> list[OutboxEventDB]:
+async def _send_tasks(events: list[OutboxEventDB]) -> list[OutboxEventDB]:
     sent = []
     for event in events:
         try:
-            _send_task(event)
+            await _send_task(event)
             sent.append(event)
+        except OperationalError as e:
+            _record_failure(event, e)
+            logger.warning("Celery broker unavailable, the remaining tasks stay pending")
+            break
         except Exception as e:
             _record_failure(event, e)
     return sent
@@ -120,7 +128,7 @@ async def relay_pending_events(
     results and releases the row locks.
     """
     events = await outbox.lock_pending(batch_size)
-    sent = _send_tasks([event for event in events if _is_task(event)])
+    sent = await _send_tasks([event for event in events if _is_task(event)])
     sent += await _publish_messages(
         [event for event in events if not _is_task(event)], producer_factory
     )

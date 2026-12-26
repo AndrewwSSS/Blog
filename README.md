@@ -68,7 +68,8 @@ flowchart TB
    only if its data does.
 2. Right after the commit, the API tries to send the event: `celery:*` topics go to Celery through
    Redis, all others go to Kafka. Resent verification emails skip this step and wait for the relay.
-3. If sending fails, the row stays pending. Every 5 seconds Celery beat starts a relay task that locks
+3. If sending fails, the row stays pending. With Redis down a send gives up within about 3 seconds and
+   does not hold up other requests. Every 5 seconds Celery beat starts a relay task that locks
    pending rows with `FOR UPDATE SKIP LOCKED` and sends them again.
 4. Sent rows are deleted after 7 days.
 
