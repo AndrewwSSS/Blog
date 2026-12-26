@@ -9,7 +9,7 @@ from app.repositories.outbox_repository import OutboxRepository
 from app.repositories.post_repository import PostRepository
 from app.repositories.user_repository import UserRepository
 
-UnitOfWorkDependency = Annotated[UnitOfWork, Depends(get_unit_of_work)]
+UnitOfWorkDependency = Annotated[UnitOfWork, Depends(get_unit_of_work, scope="function")]
 
 
 def get_user_repository(uow: UnitOfWorkDependency) -> UserRepository:

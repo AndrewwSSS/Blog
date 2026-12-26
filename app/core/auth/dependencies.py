@@ -26,7 +26,7 @@ def _unauthorized(detail: str) -> HTTPException:
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    uow: UnitOfWork = Depends(get_unit_of_work),
+    uow: UnitOfWork = Depends(get_unit_of_work, scope="function"),
 ) -> UserInDB:
     if credentials is None:
         raise _unauthorized("Not authenticated")
