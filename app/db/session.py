@@ -19,7 +19,8 @@ def make_engine(url: str, **kwargs) -> AsyncEngine:
     if make_url(url).drivername == "postgresql+asyncpg":
         # Keeps SQL date() and casts of timestamptz columns in UTC, whatever the server default is.
         kwargs.setdefault("connect_args", {"server_settings": {"timezone": "UTC"}})
-    return create_async_engine(url, **kwargs)
+    # Statement parameters hold emails and password hashes; keep them out of logs and errors.
+    return create_async_engine(url, hide_parameters=True, **kwargs)
 
 
 engine = make_engine(SQLALCHEMY_DATABASE_URL)

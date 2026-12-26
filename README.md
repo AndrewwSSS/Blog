@@ -152,6 +152,9 @@ make logs s=api # follow the logs of one service
 make down       # stop everything (data volumes are kept)
 ```
 
+Set `LOG_LEVEL` in `.env` to change how much the API logs (`INFO` by default). SQL parameters are never
+logged, not even with `DEBUG`.
+
 The interactive API docs are at http://localhost:8000/docs. All ports are bound to localhost only.
 
 ### Production (HTTPS with Traefik)
