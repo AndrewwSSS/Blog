@@ -5,15 +5,17 @@ from fastapi import FastAPI
 from app.api.v1.endpoints import user, posts, comments
 from app.pubsub.async_kafka_producer import AsyncKafkaProducer
 from app.core.async_elasticsearch_client import AsyncElasticsearchClient
+from app.core.config import settings
 from app.core.log_filters import MaskVerificationTokenFilter
 
 
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=settings.LOG_LEVEL,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
-logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
+# Set explicitly, so LOG_LEVEL=DEBUG does not log every SQL statement and row.
+logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 logging.getLogger("aiosqlite").setLevel(logging.INFO)
 logging.getLogger("uvicorn.access").addFilter(MaskVerificationTokenFilter())
 
