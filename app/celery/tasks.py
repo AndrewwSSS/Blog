@@ -3,6 +3,7 @@ import logging
 
 from app.celery.app import celery
 from app.core.reply_generators import get_reply_generator
+from app.core.validation.base_content_validator import TemporaryContentCheckError
 from app.db.session import async_session
 from app.db.unit_of_work import UnitOfWork
 from app.core.async_elasticsearch_client import AsyncElasticsearchClient
@@ -15,6 +16,16 @@ from app.services.moderation import moderate_comment, moderate_post
 
 
 logger = logging.getLogger(__file__)
+
+MODERATION_MAX_RETRIES = 8
+# The waits double from 10 seconds up to 10 minutes: about 30 minutes in total at most.
+MODERATION_RETRY = {
+    "autoretry_for": (TemporaryContentCheckError,),
+    "max_retries": MODERATION_MAX_RETRIES,
+    "retry_backoff": 10,
+    "retry_backoff_max": 600,
+    "retry_jitter": True,
+}
 
 
 def run_coroutine(coroutine):
@@ -30,14 +41,16 @@ def create_reply_for_post(post_id: int):
     run_coroutine(_create_reply_for_post(post_id))
 
 
-@celery.task
-def validate_post_content(post_id: int):
-    run_coroutine(run_post_validation(post_id))
+@celery.task(bind=True, **MODERATION_RETRY)
+def validate_post_content(self, post_id: int):
+    last_attempt = self.request.retries >= self.max_retries
+    run_coroutine(run_post_validation(post_id, last_attempt))
 
 
-@celery.task
-def validate_comment_content(comment_id: int):
-    run_coroutine(run_comment_validation(comment_id))
+@celery.task(bind=True, **MODERATION_RETRY)
+def validate_comment_content(self, comment_id: int):
+    last_attempt = self.request.retries >= self.max_retries
+    run_coroutine(run_comment_validation(comment_id, last_attempt))
 
 
 @celery.task
@@ -104,14 +117,14 @@ async def run_update_post_document(post_id: int):
         logger.info(f"Update response: {response}")
 
 
-async def run_post_validation(post_id: int):
+async def run_post_validation(post_id: int, last_attempt: bool = True):
     async with UnitOfWork(async_session) as uow:
-        await moderate_post(PostRepository(uow.session), uow, post_id)
+        await moderate_post(PostRepository(uow.session), uow, post_id, last_attempt)
 
 
-async def run_comment_validation(comment_id: int):
+async def run_comment_validation(comment_id: int, last_attempt: bool = True):
     async with UnitOfWork(async_session) as uow:
-        await moderate_comment(CommentRepository(uow.session), comment_id)
+        await moderate_comment(CommentRepository(uow.session), comment_id, last_attempt)
 
 
 async def run_adding_post_to_elastic_search(post_id: int):
