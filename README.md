@@ -7,12 +7,13 @@ Redis or Kafka is down.
 ## Features
 - **Users**: registration with email verification, JWT access and refresh tokens, Argon2id password hashing.
 - **Posts and comments**: create, read, update and delete, with pagination and filters by author and date.
+  Limits: 200 characters for a title, 20,000 for a post and 2,000 for a comment.
 - **AI moderation**: each new or edited post and comment is checked in the background and hidden if it is
   offensive. New content is visible until the check finishes. If the AI provider is down, the check is
   tried again for up to about 30 minutes; content that still could not be checked is hidden and checked
   again later.
 - **AI auto-replies**: if the author turns them on, new posts get an AI-generated comment after a delay
-  the author chooses.
+  the author chooses (up to 24 hours).
 - **Full-text search**: typo-tolerant search by words and word beginnings in post titles and content.
 - **Analytics**: total and blocked comments per day.
 - **Abuse protection**: per-IP rate limits on login, registration and resending the verification email.

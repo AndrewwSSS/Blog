@@ -7,16 +7,24 @@ from pydantic import ConfigDict
 from app.schemas.types import UTCDatetime
 
 
+TITLE_MAX_LENGTH = 200
+CONTENT_MAX_LENGTH = 20_000
+
+
 class Post(BaseModel):
-    title: str
-    content: str
+    title: str = Field(min_length=1, max_length=TITLE_MAX_LENGTH)
+    content: str = Field(min_length=1, max_length=CONTENT_MAX_LENGTH)
 
     model_config: ClassVar[ConfigDict] = ConfigDict(
         from_attributes=True,
     )
 
 
-class PostRead(Post):
+class PostRead(BaseModel):
+    """Has no length limits, so posts created before them can still be read."""
+
+    title: str
+    content: str
     id: int
     owner_id: int
     date_posted: datetime
@@ -27,8 +35,8 @@ class PostRead(Post):
 
 
 class PostUpdate(BaseModel):
-    title: str | None = None
-    content: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX_LENGTH)
+    content: str | None = Field(default=None, min_length=1, max_length=CONTENT_MAX_LENGTH)
 
     @model_validator(mode="after")
     def check_at_least_one_field(self):

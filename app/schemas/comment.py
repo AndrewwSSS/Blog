@@ -7,8 +7,11 @@ from pydantic import ConfigDict
 from app.schemas.types import UTCDatetime
 
 
+COMMENT_MAX_LENGTH = 2_000
+
+
 class CommentCreate(BaseModel):
-    content: str
+    content: str = Field(min_length=1, max_length=COMMENT_MAX_LENGTH)
     post_id: int
 
 
@@ -26,7 +29,7 @@ class CommentRead(BaseModel):
 
 
 class CommentUpdate(BaseModel):
-    content: str
+    content: str = Field(min_length=1, max_length=COMMENT_MAX_LENGTH)
 
 
 class CommentInDB(BaseModel):

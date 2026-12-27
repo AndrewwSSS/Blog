@@ -1,6 +1,6 @@
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
 from pydantic import ConfigDict
 
 
@@ -10,6 +10,8 @@ PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
 # Looser than registration, so accounts created before these limits can still log in.
 LOGIN_USERNAME_MAX_LENGTH = 128
+REPLY_AFTER_MIN_SECONDS = 1
+REPLY_AFTER_MAX_SECONDS = 24 * 60 * 60
 
 
 class UserRegister(BaseModel):
@@ -45,7 +47,9 @@ class UserRead(BaseModel):
 
 class UserUpdate(BaseModel):
     post_auto_reply: bool | None = None
-    reply_after: float | None = Field(default=None, ge=1)
+    reply_after: float | None = Field(
+        default=None, ge=REPLY_AFTER_MIN_SECONDS, le=REPLY_AFTER_MAX_SECONDS
+    )
 
     @model_validator(mode="after")
     def check_at_least_one_field(self):
@@ -59,7 +63,10 @@ class UserInDB(BaseModel):
     username: str
     email: EmailStr
     post_auto_reply: bool
-    reply_after: float
+    # Values saved before the limit can be larger, even infinite.
+    reply_after: Annotated[
+        float, AfterValidator(lambda seconds: min(seconds, REPLY_AFTER_MAX_SECONDS))
+    ]
     hashed_password: str
     welcome_email_sent: bool
     is_active: bool

@@ -15,7 +15,7 @@ from app.pubsub.outbox import delete_old_published_events, relay_pending_events
 from app.repositories.comment_repository import CommentRepository
 from app.repositories.outbox_repository import OutboxRepository
 from app.repositories.post_repository import PostRepository
-from app.schemas.comment import CommentCreate
+from app.schemas.comment import COMMENT_MAX_LENGTH, CommentCreate
 from app.services.moderation import CheckResult, moderate_comment, moderate_post
 
 
@@ -207,7 +207,7 @@ async def _create_reply_for_post(post_id: int) -> None:
 
         comment_repo = CommentRepository(uow.session)
         comment = CommentCreate(
-            content=reply_content,
+            content=reply_content[:COMMENT_MAX_LENGTH],
             post_id=post_id,
         )
         await comment_repo.create(
