@@ -1,7 +1,11 @@
 from contextlib import asynccontextmanager
+import json
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from app.api.v1.endpoints import user, posts, comments
 from app.pubsub.async_kafka_producer import AsyncKafkaProducer
 from app.core.async_elasticsearch_client import AsyncElasticsearchClient
@@ -31,6 +35,19 @@ async def lifespan(fast_api: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """The default 422 response, with rejected NaN and infinite numbers shown as strings.
+
+    JSON cannot represent them, so the default handler fails on such input.
+    """
+    errors = json.loads(json.dumps(jsonable_encoder(exc.errors())), parse_constant=str)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content={"detail": errors}
+    )
+
 
 app.include_router(user.router, prefix="/api/v1/users", tags=["user"])
 app.include_router(posts.router, prefix="/api/v1/posts", tags=["posts"])
