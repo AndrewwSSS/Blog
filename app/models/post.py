@@ -26,7 +26,7 @@ class PostDB(BaseModel):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     date_posted: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
-    # Since when the current text waits for a moderation check; NULL once it is checked.
+    # When the text started waiting for moderation; NULL once checked.
     unchecked_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime, default=utc_now, nullable=True
     )

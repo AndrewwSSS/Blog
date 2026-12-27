@@ -39,10 +39,7 @@ app = FastAPI(lifespan=lifespan)
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    """The default 422 response, with rejected NaN and infinite numbers shown as strings.
-
-    JSON cannot represent them, so the default handler fails on such input.
-    """
+    """Return validation errors as 422, with NaN and infinity as strings."""
     errors = json.loads(json.dumps(jsonable_encoder(exc.errors())), parse_constant=str)
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content={"detail": errors}

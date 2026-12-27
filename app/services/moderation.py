@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 class CheckResult(Enum):
     CLEAN = auto()
     OFFENSIVE = auto()
-    # Not checked: the provider is unavailable for now, or it refused the request.
+    # Not checked: a temporary or a permanent provider error.
     UNAVAILABLE = auto()
     REFUSED = auto()
 
@@ -50,13 +50,10 @@ async def _get_result(check: Awaitable[bool], subject: str, last_attempt: bool) 
 async def moderate_post(
     repository: PostRepository, uow: UnitOfWork, post_id: int, last_attempt: bool = True
 ) -> CheckResult:
-    """Block or unblock a post according to the content validator.
+    """Check a post and block it unless it is clean.
 
-    The result is not saved if the post was edited during the check: the edit queues its own check.
-
-    Raises ValueError when the post does not exist, and TemporaryContentCheckError when the check
-    can be tried again. A post that could not be checked on the last attempt is blocked and stays
-    marked as unchecked.
+    An edit during the check discards the result. Raises ValueError if the post does not exist
+    and, except on the last attempt, TemporaryContentCheckError on a temporary failure.
     """
     post = await repository.get_by_id(post_id)
     if not post:
@@ -79,14 +76,10 @@ async def moderate_post(
 async def moderate_comment(
     repository: CommentRepository, comment_id: int, last_attempt: bool = True
 ) -> CheckResult:
-    """Block or unblock a comment according to the content validator.
+    """Check a comment and block it unless it is clean.
 
-    The result is not saved if the comment was edited during the check: the edit queues its own
-    check.
-
-    Raises ValueError when the comment does not exist, and TemporaryContentCheckError when the check
-    can be tried again. A comment that could not be checked on the last attempt is blocked and stays
-    marked as unchecked.
+    An edit during the check discards the result. Raises ValueError if the comment does not exist
+    and, except on the last attempt, TemporaryContentCheckError on a temporary failure.
     """
     comment = await repository.get_by_id(comment_id)
     if not comment:

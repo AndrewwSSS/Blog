@@ -63,7 +63,7 @@ class UserInDB(BaseModel):
     username: str
     email: EmailStr
     post_auto_reply: bool
-    # Values saved before the limit can be larger, even infinite.
+    # The database does not enforce the limit.
     reply_after: Annotated[
         float, AfterValidator(lambda seconds: min(seconds, REPLY_AFTER_MAX_SECONDS))
     ]

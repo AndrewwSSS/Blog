@@ -21,7 +21,7 @@ class Post(BaseModel):
 
 
 class PostRead(BaseModel):
-    """Has no length limits, so posts created before them can still be read."""
+    """A post as the API returns it."""
 
     title: str
     content: str
