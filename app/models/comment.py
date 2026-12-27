@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Integer, ForeignKey, Boolean, Text
+from sqlalchemy import Integer, ForeignKey, Boolean, Text, Index, text
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship, Mapped
 from typing import TYPE_CHECKING
@@ -15,6 +15,13 @@ if TYPE_CHECKING:
 
 class CommentDB(BaseModel):
     __tablename__ = "comments"
+    __table_args__ = (
+        Index(
+            "ix_comments_unchecked",
+            "unchecked_at",
+            postgresql_where=text("unchecked_at IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
@@ -24,6 +31,10 @@ class CommentDB(BaseModel):
         Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False
     )
     date_posted: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
+    # Since when the current text waits for a moderation check; NULL once it is checked.
+    unchecked_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime, default=utc_now, nullable=True
+    )
 
     owner: Mapped["UserDB"] = relationship("UserDB", back_populates="comments")
     post: Mapped["PostDB"] = relationship("PostDB", back_populates="comments")

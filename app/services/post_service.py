@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from starlette import status
 
 from app.core.cache import invalidate_posts_cache
-from app.core.utils import PagePaginator
+from app.core.utils import PagePaginator, utc_now
 from app.db.unit_of_work import UnitOfWork
 from app.pubsub.outbox import publish_now
 from app.repositories.outbox_repository import OutboxRepository
@@ -94,6 +94,7 @@ class PostService:
         updated = await self.repository.update_by_id(
             record_id=post_id,
             **post.model_dump(exclude_none=True),
+            unchecked_at=utc_now(),
         )
 
         if not updated:

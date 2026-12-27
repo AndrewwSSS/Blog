@@ -1,13 +1,13 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, Integer, Select, func, select, update
+from sqlalchemy import Date, Integer, Select, func, select
 
 from app.models import CommentDB
-from app.repositories.AsyncDatabaseRepository import AsyncDatabaseRepository
+from app.repositories.moderated_repository import ModeratedRepository
 from app.schemas.comment import CommentInDB
 
 
-class CommentRepository(AsyncDatabaseRepository):
+class CommentRepository(ModeratedRepository):
     model = CommentDB
     pydantic_model = CommentInDB
 
@@ -68,23 +68,6 @@ class CommentRepository(AsyncDatabaseRepository):
         )
         result = await self.session.execute(query)
         return result.scalar_one()
-
-    async def set_blocked(self, comment_id: int, is_blocked: bool, content: str) -> bool:
-        """Set is_blocked if the comment still has this content.
-
-        Return True if the value changed.
-        """
-        result = await self.session.execute(
-            update(CommentDB)
-            .where(
-                CommentDB.id == comment_id,
-                CommentDB.content == content,
-                CommentDB.is_blocked.is_not(is_blocked),
-            )
-            .values(is_blocked=is_blocked)
-            .execution_options(synchronize_session="fetch")
-        )
-        return result.rowcount == 1
 
     async def get_analytics(self, date_from: date, date_to: date):
         # type_=Date makes SQLite's text result a date, as PostgreSQL already returns.

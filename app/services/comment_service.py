@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from starlette import status
 
-from app.core.utils import PagePaginator
+from app.core.utils import PagePaginator, utc_now
 from app.db.unit_of_work import UnitOfWork
 from app.pubsub.outbox import publish_now
 from app.repositories.outbox_repository import OutboxRepository
@@ -96,6 +96,7 @@ class CommentService:
         updated = await self.repository.update_by_id(
             record_id=record_id,
             **comment_update.model_dump(exclude_unset=True),
+            unchecked_at=utc_now(),
         )
 
         if not updated:

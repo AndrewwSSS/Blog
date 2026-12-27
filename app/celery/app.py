@@ -19,12 +19,18 @@ celery.conf.broker_transport_options = {
 celery.conf.task_publish_retry = False
 
 OUTBOX_POLL_SECONDS = 5.0
+RECHECK_SECONDS = 600.0
 celery.conf.beat_schedule = {
     "publish-outbox-events": {
         "task": "outbox.publish_pending",
         "schedule": OUTBOX_POLL_SECONDS,
         # A run that waited longer than one interval is replaced by the next one.
         "options": {"expires": OUTBOX_POLL_SECONDS},
+    },
+    "recheck-unchecked-content": {
+        "task": "moderation.recheck_unchecked",
+        "schedule": RECHECK_SECONDS,
+        "options": {"expires": RECHECK_SECONDS},
     },
     "delete-old-outbox-events": {
         "task": "outbox.delete_old_published",
