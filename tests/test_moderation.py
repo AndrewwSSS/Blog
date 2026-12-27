@@ -94,6 +94,57 @@ async def test_validate_comment_blocks_and_unblocks(
     assert (await repository.get_by_id(test_comment.id)).is_blocked is False
 
 
+@pytest.mark.parametrize("edit", [{"content": "new content"}, {"title": "new title"}])
+@pytest.mark.parametrize("old_text_is_valid", [True, False])
+async def test_result_for_old_post_text_is_ignored(
+    test_post: PostInDB, monkeypatch, edit: dict, old_text_is_valid: bool
+):
+    async def update_post(**fields) -> None:
+        async with UnitOfWork(async_session_maker) as uow:
+            await PostRepository(uow.session).update_by_id(test_post.id, **fields)
+
+    class EditDuringCheckValidator(AcceptAllValidator):
+        async def validate_post(self, content: str, title: str) -> bool:
+            await update_post(**edit)
+            return old_text_is_valid
+
+    monkeypatch.setattr(tasks, "async_session", async_session_maker)
+    monkeypatch.setattr(moderation, "get_content_validator", EditDuringCheckValidator)
+    # The opposite of the old text's result, so saving that result would change it.
+    await update_post(is_blocked=old_text_is_valid)
+
+    await tasks.run_post_validation(test_post.id)
+
+    async with async_session_maker() as session:
+        post = await PostRepository(session).get_by_id(test_post.id)
+    assert post.is_blocked is old_text_is_valid
+
+
+@pytest.mark.parametrize("old_text_is_valid", [True, False])
+async def test_result_for_old_comment_text_is_ignored(
+    test_comment: CommentInDB, monkeypatch, old_text_is_valid: bool
+):
+    async def update_comment(**fields) -> None:
+        async with UnitOfWork(async_session_maker) as uow:
+            await CommentRepository(uow.session).update_by_id(test_comment.id, **fields)
+
+    class EditDuringCheckValidator(AcceptAllValidator):
+        async def validate_comment(self, content: str) -> bool:
+            await update_comment(content="new content")
+            return old_text_is_valid
+
+    monkeypatch.setattr(tasks, "async_session", async_session_maker)
+    monkeypatch.setattr(moderation, "get_content_validator", EditDuringCheckValidator)
+    # The opposite of the old text's result, so saving that result would change it.
+    await update_comment(is_blocked=old_text_is_valid)
+
+    await tasks.run_comment_validation(test_comment.id)
+
+    async with async_session_maker() as session:
+        comment = await CommentRepository(session).get_by_id(test_comment.id)
+    assert comment.is_blocked is old_text_is_valid
+
+
 async def test_blocked_post_is_hidden_from_reads(
     test_user: UserInDB,
     session: AsyncSession,
