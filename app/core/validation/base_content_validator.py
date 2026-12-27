@@ -11,7 +11,7 @@ class ContentCheckError(Exception):
 
 
 class TemporaryContentCheckError(ContentCheckError):
-    """The check failed for a reason that can pass, such as a timeout or a rate limit."""
+    """The check can succeed on a retry, e.g. after a timeout or rate limit."""
 
 
 class BaseContentValidator(ABC):

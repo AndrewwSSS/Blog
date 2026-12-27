@@ -22,7 +22,7 @@ from app.services.moderation import CheckResult, moderate_comment, moderate_post
 logger = logging.getLogger(__file__)
 
 MODERATION_MAX_RETRIES = 8
-# The waits double from 10 seconds up to 10 minutes: about 30 minutes in total at most.
+# Waits double from 10 seconds to 10 minutes, about 30 minutes in total.
 MODERATION_RETRY = {
     "autoretry_for": (TemporaryContentCheckError,),
     "max_retries": MODERATION_MAX_RETRIES,
@@ -31,7 +31,7 @@ MODERATION_RETRY = {
     "retry_jitter": True,
 }
 
-# Longer than all retries of a check take, so a text still unchecked by then has no check left.
+# Must stay longer than all retries of one check.
 RECHECK_AFTER = timedelta(hours=1)
 RECHECK_BATCH_SIZE = 20
 
@@ -141,7 +141,7 @@ async def run_comment_validation(comment_id: int, last_attempt: bool = True) -> 
 
 
 async def run_recheck_unchecked_content() -> None:
-    """Check the texts that have waited longest, and stop while the provider is unavailable."""
+    """Check the longest-waiting texts; stop if the provider is unavailable."""
     before = utc_now() - RECHECK_AFTER
     async with UnitOfWork(async_session) as uow:
         post_ids = await PostRepository(uow.session).get_unchecked_ids(before, RECHECK_BATCH_SIZE)
@@ -213,6 +213,6 @@ async def _create_reply_for_post(post_id: int) -> None:
         await comment_repo.create(
             **comment.model_dump(),
             owner_id=post.owner_id,
-            # Auto-replies are not moderated. null(), because None would give the column default.
+            # Auto-replies are not moderated; None would give the column default.
             unchecked_at=null(),
         )

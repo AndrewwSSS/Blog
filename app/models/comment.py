@@ -31,7 +31,7 @@ class CommentDB(BaseModel):
         Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False
     )
     date_posted: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
-    # Since when the current text waits for a moderation check; NULL once it is checked.
+    # When the text started waiting for moderation; NULL once checked.
     unchecked_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime, default=utc_now, nullable=True
     )
