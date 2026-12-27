@@ -9,7 +9,8 @@ Redis or Kafka is down.
 - **Posts and comments**: create, read, update and delete, with pagination and filters by author and date.
 - **AI moderation**: each new or edited post and comment is checked in the background and hidden if it is
   offensive. New content is visible until the check finishes. If the AI provider is down, the check is
-  tried again for up to about 30 minutes; content that still could not be checked is hidden.
+  tried again for up to about 30 minutes; content that still could not be checked is hidden and checked
+  again later.
 - **AI auto-replies**: if the author turns them on, new posts get an AI-generated comment after a delay
   the author chooses.
 - **Full-text search**: typo-tolerant search by words and word beginnings in post titles and content.
@@ -84,6 +85,9 @@ tries each email up to 3 times on temporary SMTP errors, then logs the failure a
 
 ### Other flows
 
+- **Moderation recheck**: posts and comments keep the time since when their text waits for a check. Every
+  10 minutes Celery beat starts a task that checks up to 20 posts and 20 comments that have waited for more
+  than an hour, oldest first. It stops at the first temporary AI provider error.
 - **Search**: Elasticsearch returns matching post IDs, then the API loads the posts from PostgreSQL and
   leaves out blocked ones. If Elasticsearch is down, search returns 503.
 - **Cache**: pages of the posts list are cached for 60 seconds. Creating, editing, deleting, blocking or

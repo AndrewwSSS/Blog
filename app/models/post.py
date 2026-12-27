@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Integer, String, ForeignKey, Boolean, Text
+from sqlalchemy import Integer, String, ForeignKey, Boolean, Text, Index, text
 from sqlalchemy.orm import mapped_column, relationship, Mapped
 from typing import TYPE_CHECKING
 from app.core.utils import utc_now
@@ -13,12 +13,23 @@ if TYPE_CHECKING:
 
 class PostDB(BaseModel):
     __tablename__ = "posts"
+    __table_args__ = (
+        Index(
+            "ix_posts_unchecked",
+            "unchecked_at",
+            postgresql_where=text("unchecked_at IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     date_posted: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
+    # Since when the current text waits for a moderation check; NULL once it is checked.
+    unchecked_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime, default=utc_now, nullable=True
+    )
     owner_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
     auto_replied_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 

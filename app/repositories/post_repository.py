@@ -6,13 +6,13 @@ from sqlalchemy import Select, func, select, update
 from app.models import PostDB
 from app.core.async_elasticsearch_client import AsyncElasticsearchClient
 from app.core.utils import utc_now
-from app.repositories.AsyncDatabaseRepository import AsyncDatabaseRepository
+from app.repositories.moderated_repository import ModeratedRepository
 from app.schemas.post import PostInDB
 
 logger = logging.getLogger(__name__)
 
 
-class PostRepository(AsyncDatabaseRepository):
+class PostRepository(ModeratedRepository):
     model = PostDB
     pydantic_model = PostInDB
 
@@ -92,24 +92,6 @@ class PostRepository(AsyncDatabaseRepository):
             for post_id in ordered_ids
             if post_id in id_to_post
         ]
-
-    async def set_blocked(self, post_id: int, is_blocked: bool, title: str, content: str) -> bool:
-        """Set is_blocked if the post still has this title and content.
-
-        Return True if the value changed.
-        """
-        result = await self.session.execute(
-            update(PostDB)
-            .where(
-                PostDB.id == post_id,
-                PostDB.title == title,
-                PostDB.content == content,
-                PostDB.is_blocked.is_not(is_blocked),
-            )
-            .values(is_blocked=is_blocked)
-            .execution_options(synchronize_session="fetch")
-        )
-        return result.rowcount == 1
 
     async def claim_auto_reply(self, post_id: int) -> bool:
         """Mark the post as auto-replied. False when it already was, e.g. by an earlier run."""
