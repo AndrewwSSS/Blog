@@ -8,7 +8,8 @@ Redis or Kafka is down.
 - **Users**: registration with email verification, JWT access and refresh tokens, Argon2id password hashing.
 - **Posts and comments**: create, read, update and delete, with pagination and filters by author and date.
 - **AI moderation**: each new or edited post and comment is checked in the background and hidden if it is
-  offensive. New content is visible until the check finishes.
+  offensive. New content is visible until the check finishes. If the AI provider is down, the check is
+  tried again for up to about 30 minutes; content that still could not be checked is hidden.
 - **AI auto-replies**: if the author turns them on, new posts get an AI-generated comment after a delay
   the author chooses.
 - **Full-text search**: typo-tolerant search by words and word beginnings in post titles and content.
@@ -77,8 +78,9 @@ Events are sent **at least once**, so a consumer can get the same event twice. A
 auto-reply because the task claims the post first, and a user already marked as welcomed gets no
 second welcome email.
 
-The outbox covers sending, not processing: a Celery task that fails is not retried. The notification
-service tries each email up to 3 times on temporary SMTP errors, then logs the failure and moves on.
+The outbox covers sending, not processing: only moderation tasks are retried when they fail, on
+temporary AI provider errors (timeouts, rate limits and server errors). The notification service
+tries each email up to 3 times on temporary SMTP errors, then logs the failure and moves on.
 
 ### Other flows
 
