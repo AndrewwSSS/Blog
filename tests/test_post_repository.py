@@ -42,7 +42,7 @@ async def test_get_list_with_offset(test_posts: [PostInDB], session: AsyncSessio
     posts_result = await repository.get_list(offset=2)
 
     for ind, post in enumerate(posts_result):
-        assert post == test_posts[ind + 2]
+        assert post == test_posts[::-1][ind + 2]
 
 
 async def test_get_list_with_limit(test_posts: [PostInDB], session: AsyncSession):
@@ -50,7 +50,7 @@ async def test_get_list_with_limit(test_posts: [PostInDB], session: AsyncSession
     posts_result = await repository.get_list(limit=1)
 
     assert len(posts_result) == 1
-    assert posts_result[0] == test_posts[0]
+    assert posts_result[0] == test_posts[-1]
 
 
 async def test_get_list_with_offset_and_limit(test_posts: [PostInDB], session: AsyncSession):
@@ -60,7 +60,7 @@ async def test_get_list_with_offset_and_limit(test_posts: [PostInDB], session: A
     assert len(posts_result) == 2
 
     for ind, post in enumerate(posts_result):
-        assert post == test_posts[ind + 1]
+        assert post == test_posts[::-1][ind + 1]
 
 
 async def test_get_by_id(

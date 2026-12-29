@@ -20,6 +20,7 @@ class CommentRead(BaseModel):
     content: str
     post_id: int
     owner_id: int
+    owner_username: str
     date_posted: datetime
     is_blocked: bool
 
@@ -36,6 +37,7 @@ class CommentInDB(BaseModel):
     id: int
     content: str
     owner_id: int
+    owner_username: str
     date_posted: datetime
     is_blocked: bool
     post_id: int

@@ -34,7 +34,7 @@ async def test_post_list_pages_with_filters(
     page = await service.get_list(PostFilterParams(owner_id=test_user.id, page=2, limit=2))
 
     assert page.total_pages == 2
-    assert [post.id for post in page.items] == [own_posts[3].id, own_posts[4].id]
+    assert [post.id for post in page.items] == [own_posts[2].id, own_posts[1].id]
 
 
 async def test_post_count_list_matches_filters(

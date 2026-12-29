@@ -1,14 +1,11 @@
 from datetime import datetime
-from sqlalchemy import Integer, String, ForeignKey, Boolean, Text, Index, text
-from sqlalchemy.orm import mapped_column, relationship, Mapped
-from typing import TYPE_CHECKING
+from sqlalchemy import Integer, String, ForeignKey, Boolean, Text, Index, func, select, text
+from sqlalchemy.orm import column_property, mapped_column, relationship, Mapped
 from app.core.utils import utc_now
 from app.db.base_model import BaseModel
 from app.db.types import UTCDateTime
-
-if TYPE_CHECKING:
-    from app.models.user import UserDB
-    from app.models.comment import CommentDB
+from app.models.comment import CommentDB
+from app.models.user import UserDB
 
 
 class PostDB(BaseModel):
@@ -34,6 +31,20 @@ class PostDB(BaseModel):
         Integer, ForeignKey("users.id"), nullable=False, index=True
     )
     auto_replied_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    owner_username: Mapped[str] = column_property(
+        select(UserDB.username)
+        .where(UserDB.id == owner_id)
+        .correlate_except(UserDB)
+        .scalar_subquery()
+    )
+    # Blocked comments don't count.
+    comments_count: Mapped[int] = column_property(
+        select(func.count(CommentDB.id))
+        .where(CommentDB.post_id == id, CommentDB.is_blocked.is_(False))
+        .correlate_except(CommentDB)
+        .scalar_subquery()
+    )
 
     owner: Mapped["UserDB"] = relationship("UserDB", back_populates="posts")
     comments: Mapped[list["CommentDB"]] = relationship(

@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 
 POSTS_CACHE_TTL_SECONDS = 60
 POSTS_VERSION_KEY = "posts:version"
+# Raise it when the fields of a posts page change, so pages cached by the old code are not read.
+POSTS_PAGE_FORMAT = 2
 
 redis = redis_asyncio.from_url(settings.redis_cache_url)
 
@@ -25,7 +27,7 @@ async def posts_page_key(filter_params: BaseModel) -> str:
     except RedisError as e:
         logger.warning(f"Redis unavailable, reading posts version failed: {e}")
         version = 0
-    return f"posts:v{version}:{filter_params.model_dump_json()}"
+    return f"posts:f{POSTS_PAGE_FORMAT}:v{version}:{filter_params.model_dump_json()}"
 
 
 async def get_cached(key: str) -> bytes | None:

@@ -40,8 +40,9 @@ class PostRepository(ModeratedRepository):
         date_to: datetime = None,
         owner_id: int = None,
     ) -> list[PostInDB]:
+        """Return posts that are not blocked, newest first."""
         query = self._apply_filters(select(PostDB), date_from, date_to, owner_id).order_by(
-            PostDB.id
+            PostDB.id.desc()
         )
 
         if offset:
