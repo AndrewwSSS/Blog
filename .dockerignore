@@ -2,6 +2,7 @@
 .env.*
 !.env.template
 .git
+frontend
 .idea
 .venv
 venv

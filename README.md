@@ -105,7 +105,8 @@ tries each email up to 3 times on temporary SMTP errors, then logs the failure a
 - **Elasticsearch**: full-text search in posts.
 - **Traefik**: HTTPS, rate limiting and security headers in production.
 - **Docker Compose**: runs the whole stack.
-- **pytest**, **ruff** and **GitHub Actions**: tests, linting and CI.
+- **React**, **TypeScript** and **Vite**: the web pages in `frontend/`, on sample data for now.
+- **pytest**, **Vitest**, **ruff** and **GitHub Actions**: tests, linting and CI.
 
 ## Getting Started
 
@@ -164,6 +165,22 @@ Set `LOG_LEVEL` in `.env` to change how much the API logs (`INFO` by default). S
 logged, not even with `DEBUG`.
 
 The interactive API docs are at http://localhost:8000/docs. All ports are bound to localhost only.
+
+### Frontend
+
+The web pages are in `frontend/` and need Node.js 24 or newer. They run on sample data and are not
+connected to the API yet, so Docker is not needed:
+
+```bash
+cd frontend
+npm install
+npm run dev    # http://localhost:5173
+npm test
+npm run build  # check the types and build into frontend/dist
+```
+
+Log in as `tomas` with any password. The comment at the top of `frontend/src/api/sample.ts` lists how to
+see the error and empty screens.
 
 ### Production (HTTPS with Traefik)
 
