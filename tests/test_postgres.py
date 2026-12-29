@@ -54,3 +54,19 @@ async def test_datetime_columns_are_timestamptz(session: AsyncSession, table: st
 
 async def test_sessions_run_in_utc(session: AsyncSession):
     assert (await session.execute(text("SHOW timezone"))).scalar_one() == "UTC"
+
+
+async def test_every_foreign_key_has_an_index(session: AsyncSession):
+    result = await session.execute(
+        text(
+            "SELECT conrelid::regclass || '.' || attname "
+            "FROM pg_constraint "
+            "JOIN pg_attribute ON attrelid = conrelid AND attnum = conkey[1] "
+            "WHERE contype = 'f' AND connamespace = 'public'::regnamespace AND NOT EXISTS ("
+            "  SELECT 1 FROM pg_index"
+            "  WHERE indrelid = conrelid AND indkey[0] = conkey[1] AND indpred IS NULL"
+            ") ORDER BY 1"
+        )
+    )
+
+    assert result.scalars().all() == []

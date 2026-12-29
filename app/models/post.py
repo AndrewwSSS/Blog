@@ -30,7 +30,9 @@ class PostDB(BaseModel):
     unchecked_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime, default=utc_now, nullable=True
     )
-    owner_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
+    owner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id"), nullable=False, index=True
+    )
     auto_replied_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     owner: Mapped["UserDB"] = relationship("UserDB", back_populates="posts")
