@@ -27,6 +27,8 @@ class PostRead(BaseModel):
     content: str
     id: int
     owner_id: int
+    owner_username: str
+    comments_count: int
     date_posted: datetime
 
     model_config: ClassVar[ConfigDict] = ConfigDict(
@@ -48,6 +50,8 @@ class PostUpdate(BaseModel):
 class PostInDB(BaseModel):
     id: int
     owner_id: int
+    owner_username: str
+    comments_count: int
     date_posted: datetime
     is_blocked: bool
     title: str
