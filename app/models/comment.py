@@ -25,10 +25,12 @@ class CommentDB(BaseModel):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    owner_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
+    owner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id"), nullable=False, index=True
+    )
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     post_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False
+        Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
     )
     date_posted: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
     # When the text started waiting for moderation; NULL once checked.
