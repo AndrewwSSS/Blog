@@ -162,6 +162,7 @@ async def test_answers_have_no_other_user_fields(client, test_comment):
         "owner_username",
         "date_posted",
         "is_blocked",
+        "is_auto_reply",
     }
 
 

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Integer, ForeignKey, Boolean, Text, Index, select, text
+from sqlalchemy import Integer, ForeignKey, Boolean, Text, Index, false, select, text
 from sqlalchemy.orm import column_property, mapped_column
 from sqlalchemy.orm import relationship, Mapped
 from typing import TYPE_CHECKING
@@ -36,6 +36,10 @@ class CommentDB(BaseModel):
     # When the text started waiting for moderation; NULL once checked.
     unchecked_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime, default=utc_now, nullable=True
+    )
+
+    is_auto_reply: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
     )
 
     owner_username: Mapped[str] = column_property(
