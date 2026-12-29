@@ -123,9 +123,7 @@ async def run_update_post_document(post_id: int):
         response = await es_repo.update_document(
             index_name="posts",
             document_id=post_id,
-            updated_document={
-                "doc": post.model_dump(exclude_none=True, exclude={"auto_replied_at"})
-            },
+            updated_document={"doc": {"title": post.title, "content": post.content}},
         )
         logger.info(f"Update response: {response}")
 
