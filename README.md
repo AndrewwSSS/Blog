@@ -14,6 +14,7 @@ Redis or Kafka is down.
   again later.
 - **AI auto-replies**: if the author turns them on, new posts get an AI-generated comment after a delay
   the author chooses (up to 24 hours).
+  The API marks it with `is_auto_reply` until someone edits it.
 - **Full-text search**: typo-tolerant search by words and word beginnings in post titles and content.
 - **Analytics**: total and blocked comments per day.
 - **Abuse protection**: per-IP rate limits on login, registration and resending the verification email.

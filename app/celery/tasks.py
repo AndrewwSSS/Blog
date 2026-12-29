@@ -211,6 +211,7 @@ async def _create_reply_for_post(post_id: int) -> None:
         await comment_repo.create(
             **comment.model_dump(),
             owner_id=post.owner_id,
+            is_auto_reply=True,
             # Auto-replies are not moderated; None would give the column default.
             unchecked_at=null(),
         )

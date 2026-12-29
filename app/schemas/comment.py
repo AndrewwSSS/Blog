@@ -23,6 +23,7 @@ class CommentRead(BaseModel):
     owner_username: str
     date_posted: datetime
     is_blocked: bool
+    is_auto_reply: bool
 
     model_config: ClassVar[ConfigDict] = ConfigDict(
         from_attributes=True,
@@ -40,6 +41,7 @@ class CommentInDB(BaseModel):
     owner_username: str
     date_posted: datetime
     is_blocked: bool
+    is_auto_reply: bool
     post_id: int
 
     model_config: ClassVar[ConfigDict] = ConfigDict(

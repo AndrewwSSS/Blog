@@ -97,6 +97,8 @@ class CommentService:
             record_id=record_id,
             **comment_update.model_dump(exclude_unset=True),
             unchecked_at=utc_now(),
+            # An edited text is no longer the AI's.
+            is_auto_reply=False,
         )
 
         if not updated:
