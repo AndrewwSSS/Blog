@@ -15,6 +15,8 @@ from app.schemas.comment import (
     CommentUpdate,
     CommentFilterParams,
     PaginatedComments,
+    PaginatedPostComments,
+    PostCommentRead,
 )
 from app.schemas.user import UserInDB
 from app.celery.tasks import validate_comment_content
@@ -53,6 +55,31 @@ class CommentService:
 
         return PaginatedComments(
             items=comments,
+            total_pages=paginator.total_pages,
+            current_page=paginator.page,
+            limit=paginator.limit,
+        )
+
+    async def get_post_comments(
+        self, post_id: int, filter_params: CommentFilterParams
+    ) -> PaginatedPostComments:
+        """Return the discussion of a post, with placeholders for blocked comments."""
+        filters = filter_params.model_dump(exclude_none=True, exclude={"page", "limit", "post_id"})
+        # Filtering placeholders by author would show who wrote them.
+        filters |= {"post_id": post_id, "include_blocked": filter_params.owner_id is None}
+        paginator = PagePaginator(
+            page=filter_params.page,
+            limit=filter_params.limit,
+            total_records=await self.repository.count_list(**filters),
+        )
+        comments = await self.repository.get_list(
+            offset=paginator.offset,
+            limit=paginator.limit,
+            **filters,
+        )
+
+        return PaginatedPostComments(
+            items=[PostCommentRead.from_comment(comment) for comment in comments],
             total_pages=paginator.total_pages,
             current_page=paginator.page,
             limit=paginator.limit,

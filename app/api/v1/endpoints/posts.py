@@ -16,7 +16,7 @@ from app.core.cache import (
     set_cached,
 )
 from app.dependencies.services import PostServiceDependency, CommentServiceDependency
-from app.schemas.comment import PaginatedComments, CommentFilterParams
+from app.schemas.comment import PaginatedPostComments, CommentFilterParams
 from app.schemas.post import Post, PostUpdate, PaginatedPosts, PostFilterParams
 from app.schemas.post import PostRead
 
@@ -82,12 +82,11 @@ async def delete_post(
     return await service.delete_by_id(post_id, current_user)
 
 
-@router.get("/{post_id}/comments/", response_model=PaginatedComments)
+@router.get("/{post_id}/comments/", response_model=PaginatedPostComments)
 async def get_posts_comment(
     post_id: int,
     current_user: CurrentUserDependency,
     service: CommentServiceDependency,
     filter_params: Annotated[CommentFilterParams, Query()],
 ):
-    filter_params.post_id = post_id
-    return await service.get_list(filter_params)
+    return await service.get_post_comments(post_id, filter_params)

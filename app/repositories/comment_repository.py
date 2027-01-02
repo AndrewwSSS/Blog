@@ -18,8 +18,10 @@ class CommentRepository(ModeratedRepository):
         post_id: int = None,
         date_from: datetime = None,
         date_to: datetime = None,
+        include_blocked: bool = False,
     ) -> Select:
-        query = query.where(CommentDB.is_blocked.is_(False))
+        if not include_blocked:
+            query = query.where(CommentDB.is_blocked.is_(False))
         if owner_id:
             query = query.where(CommentDB.owner_id == owner_id)
         if post_id:
@@ -38,9 +40,10 @@ class CommentRepository(ModeratedRepository):
         post_id: int = None,
         date_from: datetime = None,
         date_to: datetime = None,
+        include_blocked: bool = False,
     ) -> list[CommentInDB]:
         query = self._apply_filters(
-            select(CommentDB), owner_id, post_id, date_from, date_to
+            select(CommentDB), owner_id, post_id, date_from, date_to, include_blocked
         ).order_by(CommentDB.id)
 
         if offset:
@@ -58,6 +61,7 @@ class CommentRepository(ModeratedRepository):
         post_id: int = None,
         date_from: datetime = None,
         date_to: datetime = None,
+        include_blocked: bool = False,
     ) -> int:
         query = self._apply_filters(
             select(func.count()).select_from(CommentDB),
@@ -65,6 +69,7 @@ class CommentRepository(ModeratedRepository):
             post_id,
             date_from,
             date_to,
+            include_blocked,
         )
         result = await self.session.execute(query)
         return result.scalar_one()
