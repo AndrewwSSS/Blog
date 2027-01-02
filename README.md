@@ -12,7 +12,7 @@ Redis or Kafka is down.
   offensive. New content is visible until the check finishes. If the AI provider is down, the check is
   tried again for up to about 30 minutes; content that still could not be checked is hidden and checked
   again later. A hidden comment leaves a placeholder in the discussion of its post, without the text
-  and the author.
+  and the author. The comments of a hidden post are hidden with it.
 - **AI auto-replies**: if the author turns them on, new posts get an AI-generated comment after a delay
   the author chooses (up to 24 hours).
   The API marks it with `is_auto_reply` until someone edits it.

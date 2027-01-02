@@ -64,6 +64,11 @@ class CommentService:
         self, post_id: int, filter_params: CommentFilterParams
     ) -> PaginatedPostComments:
         """Return the discussion of a post, with placeholders for blocked comments."""
+        if not await self.repository.is_post_visible(post_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with id {post_id} not found"
+            )
+
         filters = filter_params.model_dump(exclude_none=True, exclude={"page", "limit", "post_id"})
         # Filtering placeholders by author would show who wrote them.
         filters |= {"post_id": post_id, "include_blocked": filter_params.owner_id is None}
@@ -86,16 +91,20 @@ class CommentService:
         )
 
     async def create(self, comment: CommentCreate, user: UserInDB) -> CommentInDB:
+        post_not_found = HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Post with id {comment.post_id} not found",
+        )
+        if not await self.repository.is_post_visible(comment.post_id):
+            raise post_not_found
         try:
             comment_created = await self.repository.create(
                 **comment.model_dump(exclude_none=True),
                 owner_id=user.id,
             )
         except IntegrityError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Post with id {comment.post_id} not found",
-            ) from e
+            # The post was deleted after the check.
+            raise post_not_found from e
 
         self._queue_moderation(comment_created.id)
         return comment_created
@@ -104,8 +113,13 @@ class CommentService:
         return await self.repository.get_analytics(date_from, date_to)
 
     async def get_by_id(self, record_id: int, include_blocked: bool = False) -> CommentInDB:
+        """Return a comment; without include_blocked, only one that readers can see."""
         comment = await self.repository.get_by_id(record_id)
-        if not comment or (comment.is_blocked and not include_blocked):
+        is_found = comment is not None and (
+            include_blocked
+            or (not comment.is_blocked and await self.repository.is_post_visible(comment.post_id))
+        )
+        if not is_found:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Comment with id {record_id} not found",

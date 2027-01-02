@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from sqlalchemy import Date, Integer, Select, func, select
 
-from app.models import CommentDB
+from app.models import CommentDB, PostDB
 from app.repositories.moderated_repository import ModeratedRepository
 from app.schemas.comment import CommentInDB
 
@@ -20,17 +20,23 @@ class CommentRepository(ModeratedRepository):
         date_to: datetime = None,
         include_blocked: bool = False,
     ) -> Select:
+        query = query.where(CommentDB.post.has(PostDB.is_blocked.is_(False)))
         if not include_blocked:
             query = query.where(CommentDB.is_blocked.is_(False))
-        if owner_id:
+        if owner_id is not None:
             query = query.where(CommentDB.owner_id == owner_id)
-        if post_id:
+        if post_id is not None:
             query = query.where(CommentDB.post_id == post_id)
         if date_from:
             query = query.where(CommentDB.date_posted >= date_from)
         if date_to:
             query = query.where(CommentDB.date_posted <= date_to)
         return query
+
+    async def is_post_visible(self, post_id: int) -> bool:
+        """Return True if the post exists and is not blocked."""
+        query = select(PostDB.id).where(PostDB.id == post_id, PostDB.is_blocked.is_(False))
+        return await self.session.scalar(query) is not None
 
     async def get_list(
         self,
@@ -42,6 +48,7 @@ class CommentRepository(ModeratedRepository):
         date_to: datetime = None,
         include_blocked: bool = False,
     ) -> list[CommentInDB]:
+        """Return comments of visible posts, oldest first."""
         query = self._apply_filters(
             select(CommentDB), owner_id, post_id, date_from, date_to, include_blocked
         ).order_by(CommentDB.id)
