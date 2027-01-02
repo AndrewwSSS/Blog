@@ -28,7 +28,7 @@ class PostRepository(ModeratedRepository):
             query = query.where(PostDB.date_posted >= date_from)
         if date_to:
             query = query.where(PostDB.date_posted <= date_to)
-        if owner_id:
+        if owner_id is not None:
             query = query.where(PostDB.owner_id == owner_id)
         return query
 
